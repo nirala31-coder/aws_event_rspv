@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Campus Tech Hub — Events & RSVP Dashboard</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <!-- Chart.js for Live Analytics -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            midnight: {
+              950: '#0b0618',
+              900: '#130b29',
+              800: '#1d123d',
+              700: '#2d1c5a',
+            },
+            aurora: {
+              cyan: '#22d3ee',
+              mint: '#34d399',
+              violet: '#a78bfa',
+              fuchsia: '#e879f9',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Fixed typo from original (- { box-sizing... } -> * { box-sizing... }) */
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: #0b0618;
+      color: #f5f3ff;
+      background-image:
+        radial-gradient(at 0% 0%, rgba(124, 58, 237, 0.22) 0px, transparent 50%),
+        radial-gradient(at 100% 0%, rgba(34, 211, 238, 0.16) 0px, transparent 45%),
+        radial-gradient(at 80% 100%, rgba(52, 211, 153, 0.12) 0px, transparent 50%);
+      background-attachment: fixed;
+      min-height: 100vh;
+    }
+
+    .glass-card {
+      background: rgba(29, 18, 61, 0.55);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(167, 139, 250, 0.18);
+      box-shadow: 0 10px 35px -10px rgba(0, 0, 0, 0.45);
+      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .glass-card-hover:hover {
+      transform: translateY(-3px);
+      border-color: rgba(34, 211, 238, 0.45);
+      box-shadow: 0 16px 40px -12px rgba(34, 211, 238, 0.18);
+    }
+
+    .glass-nav {
+      background: rgba(11, 6, 24, 0.78);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid rgba(167, 139, 250, 0.16);
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(135deg, rgba(124, 58, 237, 0.35), rgba(34, 211, 238, 0.2));
+      border-color: rgba(34, 211, 238, 0.5);
+      color: #ffffff;
+      box-shadow: 0 0 16px rgba(34, 211, 238, 0.18);
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0618;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2d1c5a;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #7c3aed;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.35s ease forwards;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-aurora-cyan/30 selection:text-white">
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full px-4 pointer-events-none"></div>
+
+  <!-- Top Sticky Navigation Bar -->
+  <header class="glass-nav sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-wrap items-center justify-between gap-3 py-3.5">
+        <!-- Brand Logo -->
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 via-fuchsia-500 to-cyan-400 p-[1px] shadow-lg shadow-violet-500/25">
+            <div class="w-full h-full bg-midnight-950 rounded-[11px] flex items-center justify-center">
+              <i data-lucide="cpu" class="w-5 h-5 text-aurora-cyan"></i>
+            </div>
+          </div>
+          <div>
+            <h1 class="font-display font-extrabold text-lg sm:text-xl leading-tight tracking-tight bg-gradient-to-r from-white via-violet-200 to-cyan-300 bg-clip-text text-transparent">
+              Campus Tech Hub
+            </h1>
+            <p class="text-[11px] text-violet-300/80 font-medium hidden sm:block">Events, Workshops & Serverless RSVP</p>
+          </div>
+        </div>
+
+        <!-- View Tabs (Center on Desktop) -->
+        <nav class="flex items-center gap-1.5 bg-midnight-900/70 p-1 rounded-xl border border-violet-500/20 order-3 md:order-2 w-full md:w-auto overflow-x-auto">
+          <button type="button" data-tab="overview" class="tab-btn active flex-1 md:flex-none flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-violet-200/80 border border-transparent transition-all whitespace-nowrap">
+            <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+            <span>Overview Dashboard</span>
+          </button>
+          <button type="button" data-tab="events" class="tab-btn flex-1 md:flex-none flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-violet-200/80 border border-transparent transition-all whitespace-nowrap">
+            <i data-lucide="calendar-days" class="w-4 h-4"></i>
+            <span>Events & Workshops</span>
+          </button>
+          <button type="button" data-tab="rsvps" class="tab-btn flex-1 md:flex-none flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-violet-200/80 border border-transparent transition-all whitespace-nowrap">
+            <i data-lucide="users" class="w-4 h-4"></i>
+            <span>RSVP Management</span>
+          </button>
+        </nav>
+
+        <!-- Sticky Theme Accent Badge -->
+        <div class="flex items-center gap-2 order-2 md:order-3">
+          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-400/30 text-emerald-300 text-xs font-semibold shadow-inner">
+            <span class="relative flex h-2 w-2">
+              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
+            </span>
+            <span class="hidden sm:inline">Hosted on AWS Amplify • Serverless Ready</span>
+            <span class="sm:hidden">AWS Amplify</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Area -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+
+    <!-- Collapsible AWS API Gateway Settings Panel -->
+    <section class="glass-card rounded-2xl overflow-hidden">
+      <button type="button" id="toggleApiPanel" class="w-full px-5 py-3.5 flex items-center justify-between text-left hover:bg-white/[0.02] transition-colors">
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 rounded-lg bg-violet-500/20 border border-violet-400/30 flex items-center justify-center text-aurora-violet">
+            <i data-lucide="cloud-cog" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h2 class="text-sm font-bold text-white flex items-center gap-2">
+              AWS API Gateway Settings
+              <span id="apiStatusPill" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/30">
+                Local Demo Mode
+              </span>
+            </h2>
+            <p class="text-xs text-violet-300/70">Connect your live Lambda + DynamoDB Invoke URL without editing code</p>
+          </div>
+        </div>
+        <i data-lucide="chevron-down" id="apiChevron" class="w-5 h-5 text-violet-300 transition-transform duration-200"></i>
+      </button>
+
+      <div id="apiPanelBody" class="hidden border-t border-violet-500/15 px-5 py-4 bg-midnight-950/40">
+        <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-end">
+          <div class="flex-1">
+            <label for="apiUrlInput" class="block text-xs font-semibold text-violet-200 mb-1.5">
+              API Gateway Invoke URL (POST endpoint)
+            </label>
+            <input
+              type="url"
+              id="apiUrlInput"
+              placeholder="https://xxxxxxxxxx.execute-api.ap-south-1.amazonaws.com/prod/rsvp"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-midnight-900/90 border border-violet-500/30 text-sm text-white placeholder-violet-400/40 focus:outline-none focus:border-aurora-cyan focus:ring-2 focus:ring-aurora-cyan/20 transition-all"
+            />
+          </div>
+          <div class="flex gap-2">
+            <button type="button" id="saveApiUrlBtn" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 hover:from-violet-500 hover:to-cyan-400 text-white text-sm font-bold shadow-lg shadow-cyan-500/15 transition-all whitespace-nowrap">
+              Save Endpoint
+            </button>
+            <button type="button" id="clearApiUrlBtn" class="px-4 py-2.5 rounded-xl bg-midnight-800 hover:bg-midnight-700 border border-violet-500/30 text-violet-200 text-sm font-semibold transition-all whitespace-nowrap">
+              Use Local
+            </button>
+          </div>
+        </div>
+        <p class="mt-2.5 text-[11px] text-violet-300/60">
+          When configured, RSVPs send a JSON <code class="text-aurora-cyan bg-midnight-900 px-1.5 py-0.5 rounded">POST</code> request to your endpoint. Leaving this empty seamlessly uses browser <code class="text-aurora-mint bg-midnight-900 px-1.5 py-0.5 rounded">localStorage</code> for testing.
+        </p>
+      </div>
+    </section>
+
+    <!-- 1. KPI / Stats Row (Always visible on Overview, compact context) -->
+    <section id="kpiSection" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 animate-fade-in">
+      <!-- Total RSVPs -->
+      <div class="glass-card glass-card-hover rounded-2xl p-5 flex flex-col justify-between">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-violet-300/80">Total RSVPs</p>
+            <h3 id="kpiTotalRsvps" class="font-display text-3xl font-extrabold text-white mt-1">0</h3>
+          </div>
+          <div class="w-11 h-11 rounded-xl bg-cyan-500/15 border border-cyan-400/30 flex items-center justify-center text-aurora-cyan">
+            <i data-lucide="ticket" class="w-5 h-5"></i>
+          </div>
+        </div>
+        <p class="text-xs text-emerald-300 mt-3 flex items-center gap-1 font-medium">
+          <i data-lucide="trending-up" class="w-3.5 h-3.5"></i>
+          <span id="kpiRsvpDelta">Live synced with local storage</span>
+        </p>
+      </div>
+
+      <!-- Upcoming Events -->
+      <div class="glass-card glass-card-hover rounded-2xl p-5 flex flex-col justify-between">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-violet-300/80">Upcoming Events</p>
+            <h3 id="kpiEventsCount" class="font-display text-3xl font-extrabold text-white mt-1">4</h3>
+          </div>
+          <div class="w-11 h-11 rounded-xl bg-violet-500/20 border border-violet-400/30 flex items-center justify-center text-aurora-violet">
+            <i data-lucide="calendar-check-2" class="w-5 h-5"></i>
+          </div>
+        </div>
+        <p class="text-xs text-violet-300/80 mt-3">Next: <span class="text-white font-medium">AWS Serverless (Dec 22)</span></p>
+      </div>
+
+      <!-- Average Seat Capacity Filled -->
+      <div class="glass-card glass-card-hover rounded-2xl p-5 flex flex-col justify-between">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-violet-300/80">Avg. Capacity Filled</p>
+            <h3 id="kpiAvgCapacity" class="font-display text-3xl font-extrabold text-white mt-1">0%</h3>
+          </div>
+          <div class="w-11 h-11 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-aurora-mint">
+            <i data-lucide="gauge" class="w-5 h-5"></i>
+          </div>
+        </div>
+        <div class="mt-3">
+          <div class="w-full h-2 rounded-full bg-midnight-950 overflow-hidden border border-white/5">
+            <div id="kpiCapacityBar" class="h-full rounded-full bg-gradient-to-r from-violet-500 via-cyan-400 to-emerald-400 transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Mode Indicator -->
+      <div class="glass-card glass-card-hover rounded-2xl p-5 flex flex-col justify-between">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-violet-300/80">Active Backend Mode</p>
+            <h3 id="kpiModeTitle" class="font-display text-lg font-extrabold text-amber-300 mt-1.5 leading-snug">
+              Local Demo Mode
+            </h3>
+          </div>
+          <div id="kpiModeIconWrap" class="w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-amber-300">
+            <i data-lucide="database" class="w-5 h-5"></i>
+          </div>
+        </div>
+        <p id="kpiModeDesc" class="text-xs text-violet-300/80 mt-3 truncate">Ready for AWS API Gateway URL</p>
+      </div>
+    </section>
+
+    <!-- OVERVIEW VIEW: Chart + Quick RSVP Form -->
+    <section id="overviewSection" class="grid grid-cols-1 lg:grid-cols-12 gap-6 animate-fade-in">
+      <!-- Live Bar Chart -->
+      <div class="lg:col-span-7 glass-card rounded-2xl p-5 sm:p-6 flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
+          <div>
+            <h2 class="font-display text-lg font-bold text-white flex items-center gap-2">
+              <i data-lucide="bar-chart-3" class="w-5 h-5 text-aurora-cyan"></i>
+              RSVPs by Event
+            </h2>
+            <p class="text-xs text-violet-300/75 mt-0.5">Real-time registration distribution across campus workshops</p>
+          </div>
+          <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-cyan-500/10 text-aurora-cyan border border-cyan-400/25">
+            Live Chart
+          </span>
+        </div>
+        <div class="relative flex-1 min-h-[260px] w-full">
+          <canvas id="rsvpChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Enhanced RSVP Form -->
+      <div id="rsvpFormCard" class="lg:col-span-5 glass-card rounded-2xl p-5 sm:p-6 border-violet-400/25">
+        <div class="mb-5">
+          <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-violet-500/20 text-violet-200 border border-violet-400/30 mb-2">
+            <i data-lucide="sparkles" class="w-3 h-3 text-aurora-cyan"></i>
+            Instant Seat Reservation
+          </span>
+          <h2 class="font-display text-xl font-bold text-white">Reserve Your Spot (RSVP)</h2>
+          <p class="text-xs text-violet-300/75 mt-1">Fill in your details below to confirm attendance.</p>
+        </div>
+
+        <form id="rsvpForm" class="space-y-3.5">
+          <div>
+            <label for="name" class="block text-xs font-semibold text-violet-200 mb-1">Full Name</label>
+            <input type="text" id="name" placeholder="e.g., Aarav Sharma" required
+              class="w-full px-3.5 py-2.5 rounded-xl bg-midnight-950/75 border border-violet-500/30 text-sm text-white placeholder-violet-400/40 focus:outline-none focus:border-aurora-cyan focus:ring-2 focus:ring-aurora-cyan/20 transition-all" />
+          </div>
+
+          <div>
+            <label for="email" class="block text-xs font-semibold text-violet-200 mb-1">College Email</label>
+            <input type="email" id="email" placeholder="e.g., aarav.sharma@college.edu" required
+              class="w-full px-3.5 py-2.5 rounded-xl bg-midnight-950/75 border border-violet-500/30 text-sm text-white placeholder-violet-400/40 focus:outline-none focus:border-aurora-cyan focus:ring-2 focus:ring-aurora-cyan/20 transition-all" />
+          </div>
+
+          <div>
+            <label for="department" class="block text-xs font-semibold text-violet-200 mb-1">Department / Year</label>
+            <select id="department" required
+              class="w-full px-3.5 py-2.5 rounded-xl bg-midnight-950/75 border border-violet-500/30 text-sm text-white focus:outline-none focus:border-aurora-cyan focus:ring-2 focus:ring-aurora-cyan/20 transition-all">
+              <option value="" disabled selected>Select Department & Year</option>
+              <option value="CSE — 1st Year">CSE — 1st Year</option>
+              <option value="CSE — 2nd Year">CSE — 2nd Year</option>
+              <option value="CSE — 3rd Year">CSE — 3rd Year</option>
+              <option value="CSE — 4th Year">CSE — 4th Year</option>
+              <option value="IT / Software Engg">IT / Software Engg</option>
+              <option value="ECE / Electrical">ECE / Electrical</option>
+              <option value="Data Science & AI">Data Science & AI</option>
+              <option value="Other / Faculty">Other / Faculty</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="event" class="block text-xs font-semibold text-violet-200 mb-1">Select Workshop / Event</label>
+            <select id="event" required
+              class="w-full px-3.5 py-2.5 rounded-xl bg-midnight-950/75 border border-violet-500/30 text-sm text-white focus:outline-none focus:border-aurora-cyan focus:ring-2 focus:ring-aurora-cyan/20 transition-all">
+              <!-- Populated dynamically from EVENTS -->
+            </select>
+          </div>
+
+          <button type="submit" id="submitBtn"
+            class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-violet-600 via-fuchsia-600 to-cyan-500 hover:from-violet-500 hover:to-cyan-400 text-white font-bold text-sm shadow-lg shadow-violet-600/25 hover:shadow-cyan-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer mt-2">
+            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+            <span>Confirm RSVP</span>
+          </button>
+        </form>
+
+        <div id="status" class="mt-3 text-xs font-medium min-h-[1.25rem]"></div>
+      </div>
+    </section>
+
+    <!-- 2. Interactive Events Grid -->
+    <section id="eventsSection" class="space-y-4 animate-fade-in">
+      <div class="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 class="font-display text-xl sm:text-2xl font-bold text-white">Upcoming Events & Workshops</h2>
+          <p class="text-xs sm:text-sm text-violet-300/75 mt-0.5">Select any event to auto-fill your RSVP registration form</p>
+        </div>
+        <span class="text-xs text-violet-300/80 font-medium">4 Featured Sessions • Dec 2026</span>
+      </div>
+
+      <div id="eventsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <!-- Event cards rendered dynamically by JS -->
+      </div>
+    </section>
+
+    <!-- 5. Recent RSVPs Live Table -->
+    <section id="rsvpsSection" class="glass-card rounded-2xl overflow-hidden animate-fade-in">
+      <div class="p-5 sm:p-6 border-b border-violet-500/15 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <h2 class="font-display text-xl font-bold text-white flex items-center gap-2">
+            <i data-lucide="table-2" class="w-5 h-5 text-aurora-mint"></i>
+            Recent RSVPs & Attendee Directory
+          </h2>
+          <p class="text-xs text-violet-300/75 mt-0.5">Search, filter, or export registered students in real time</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <!-- Search input -->
+          <div class="relative flex-1 sm:flex-none min-w-[180px]">
+            <i data-lucide="search" class="w-4 h-4 text-violet-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="searchInput" placeholder="Search name, email, dept..."
+              class="w-full pl-9 pr-3 py-2 rounded-xl bg-midnight-950/80 border border-violet-500/30 text-xs text-white placeholder-violet-400/50 focus:outline-none focus:border-aurora-cyan" />
+          </div>
+
+          <!-- Event Filter -->
+          <select id="filterEvent"
+            class="px-3 py-2 rounded-xl bg-midnight-950/80 border border-violet-500/30 text-xs text-white focus:outline-none focus:border-aurora-cyan">
+            <option value="ALL">All Events</option>
+          </select>
+
+          <!-- Export CSV -->
+          <button type="button" id="exportCsvBtn"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-300 text-xs font-semibold transition-all">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Export CSV</span>
+          </button>
+
+          <!-- Clear Demo Data -->
+          <button type="button" id="clearDataBtn"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-400/30 text-rose-300 text-xs font-semibold transition-all">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            <span>Clear Data</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Responsive Table Wrapper -->
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-midnight-950/60 text-[11px] uppercase tracking-wider text-violet-300/80 border-b border-violet-500/15">
+              <th class="px-5 py-3.5 font-semibold">Attendee</th>
+              <th class="px-5 py-3.5 font-semibold">College Email</th>
+              <th class="px-5 py-3.5 font-semibold">Department</th>
+              <th class="px-5 py-3.5 font-semibold">Event</th>
+              <th class="px-5 py-3.5 font-semibold text-right">Registered</th>
+            </tr>
+          </thead>
+          <tbody id="rsvpTableBody" class="divide-y divide-violet-500/10 text-sm">
+            <!-- Populated dynamically -->
+          </tbody>
+        </table>
+      </div>
+      <div id="emptyTableState" class="hidden py-12 text-center">
+        <i data-lucide="inbox" class="w-10 h-10 text-violet-400/40 mx-auto mb-2"></i>
+        <p class="text-sm text-violet-200/80 font-medium">No RSVPs match your current filter.</p>
+        <p class="text-xs text-violet-300/60 mt-1">Submit the RSVP form to add a new attendee.</p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Subtle Footer -->
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 text-center text-xs text-violet-300/60 border-t border-violet-500/10 mt-8">
+    Campus Tech Hub Dashboard • Built for <span class="text-aurora-cyan font-medium">AWS Amplify</span>, <span class="text-aurora-violet font-medium">Lambda</span>, API Gateway & DynamoDB
+  </footer>
+
+  <!-- Inline Application Logic -->
+  <script>
+    // Optional: Paste your AWS API Gateway Invoke URL directly here,
+    // or use the collapsible "AWS API Gateway Settings" panel in the UI.
+    const DEFAULT_API_URL = "";
+
+    const STORAGE_KEY_RSVPS = "campus_hub_rsvps_v2";
+    const STORAGE_KEY_API = "campus_hub_api_url";
+
+    // Event Catalog (Original 2 events + 2 new realistic campus tech events)
+    const EVENTS = [
+      {
+        id: "aws-serverless",
+        title: "Getting Started with AWS Serverless",
+        shortTitle: "AWS Serverless Workshop",
+        badge: "Cloud Workshop",
+        badgeClass: "bg-cyan-500/15 text-aurora-cyan border-cyan-400/30",
+        date: "Dec 22, 2026 • 11:00 AM IST",
+        speaker: "Ananya Verma (Cloud Lead)",
+        venue: "Seminar Hall A • Block 2",
+        description: "Build your first API using Lambda, API Gateway & DynamoDB with live debugging and best practices.",
+        capacity: 60
+      },
+      {
+        id: "amplify-lab",
+        title: "Deploying Static Apps on Amplify",
+        shortTitle: "Amplify Hands-On Lab",
+        badge: "Hands-On Lab",
+        badgeClass: "bg-emerald-500/15 text-aurora-mint border-emerald-400/30",
+        date: "Dec 24, 2026 • 2:00 PM IST",
+        speaker: "Rohan Mehta (DevOps Club)",
+        venue: "Cloud Lab 304 • CS Dept",
+        description: "Connect GitHub to AWS Amplify for instant CI/CD hosting, custom domains, and preview deployments.",
+        capacity: 45
+      },
+      {
+        id: "ai-bedrock",
+        title: "AI & Bedrock Prompt Engineering",
+        shortTitle: "AI & Bedrock Workshop",
+        badge: "GenAI Track",
+        badgeClass: "bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-400/30",
+        date: "Dec 27, 2026 • 10:30 AM IST",
+        speaker: "Priya Nair (AI/ML Mentor)",
+        venue: "Innovation Center Auditorium",
+        description: "Design reliable prompts, evaluate foundation models, and build campus RAG assistants using Amazon Bedrock.",
+        capacity: 80
+      },
+      {
+        id: "k8s-docker",
+        title: "Kubernetes & Docker Crash Course",
+        shortTitle: "Kubernetes & Docker",
+        badge: "Containers",
+        badgeClass: "bg-violet-500/20 text-violet-300 border-violet-400/35",
+        date: "Dec 29, 2026 • 3:30 PM IST",
+        speaker: "Siddharth Rao (SRE Club)",
+        venue: "Systems Lab 102 • IT Block",
+        description: "Containerize microservices with Docker, orchestrate deployments on Kubernetes, and scale seamlessly.",
+        capacity: 50
+      }
+    ];
+
+    // Seeded sample data so the dashboard looks rich right away
+    const SEED_RSVPS = [
+      { name: "Kabir Malhotra", email: "kabir.m@campus.edu", department: "CSE — 3rd Year", event: "AWS Serverless Workshop", timestamp: "2026-12-19T14:22:00.000Z" },
+      { name: "Ishita Joshi", email: "ishita.j@campus.edu", department: "Data Science & AI", event: "AI & Bedrock Workshop", timestamp: "2026-12-19T15:10:00.000Z" },
+      { name: "Devansh Patel", email: "devansh.p@campus.edu", department: "IT / Software Engg", event: "Amplify Hands-On Lab", timestamp: "2026-12-19T16:45:00.000Z" },
+      { name: "Sneha Kulkarni", email: "sneha.k@campus.edu", department: "CSE — 4th Year", event: "AWS Serverless Workshop", timestamp: "2026-12-19T18:05:00.000Z" },
+      { name: "Arjun Verma", email: "arjun.v@campus.edu", department: "CSE — 2nd Year", event: "Kubernetes & Docker", timestamp: "2026-12-20T03:15:00.000Z" },
+      { name: "Meera Reddy", email: "meera.r@campus.edu", department: "Data Science & AI", event: "AI & Bedrock Workshop", timestamp: "2026-12-20T04:02:00.000Z" },
+      { name: "Vikram Singh", email: "vikram.s@campus.edu", department: "ECE / Electrical", event: "AWS Serverless Workshop", timestamp: "2026-12-20T04:18:00.000Z" },
+      { name: "Nanya Gupta", email: "nanya.g@campus.edu", department: "IT / Software Engg", event: "Amplify Hands-On Lab", timestamp: "2026-12-20T04:20:00.000Z" },
+      { name: "Raghav Tiwari", email: "raghav.t@campus.edu", department: "CSE — 3rd Year", event: "AI & Bedrock Workshop", timestamp: "2026-12-20T04:25:00.000Z" }
+    ];
+
+    // State Helpers
+    function getApiUrl() {
+      const saved = localStorage.getItem(STORAGE_KEY_API);
+      if (saved !== null) return saved.trim();
+      return DEFAULT_API_URL.trim();
+    }
+
+    function getRsvps() {
+      const raw = localStorage.getItem(STORAGE_KEY_RSVPS);
+      if (!raw) {
+        localStorage.setItem(STORAGE_KEY_RSVPS, JSON.stringify(SEED_RSVPS));
+        return [...SEED_RSVPS];
+      }
+      try {
+        return JSON.parse(raw);
+      } catch {
+        return [];
+      }
+    }
+
+    function saveRsvps(list) {
+      localStorage.setItem(STORAGE_KEY_RSVPS, JSON.stringify(list));
+    }
+
+    // Toast Notification Utility (replaces alert/confirm)
+    function showToast(message, type = "success") {
+      const container = document.getElementById("toastContainer");
+      const toast = document.createElement("div");
+      const colors = {
+        success: "border-emerald-400/40 bg-midnight-900/95 text-emerald-200",
+        warning: "border-amber-400/40 bg-midnight-900/95 text-amber-200",
+        error: "border-rose-400/40 bg-midnight-900/95 text-rose-200",
+        info: "border-cyan-400/40 bg-midnight-900/95 text-cyan-200"
+      };
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-xl backdrop-blur-md text-xs font-semibold animate-fade-in ${colors[type] || colors.info}`;
+      toast.innerHTML = `<span>${message}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        toast.style.transform = "translateY(8px)";
+        toast.style.transition = "all 0.25s ease";
+        setTimeout(() => toast.remove(), 250);
+      }, 3600);
+    }
+
+    // Populate Dropdowns
+    function initDropdowns() {
+      const eventSelect = document.getElementById("event");
+      const filterSelect = document.getElementById("filterEvent");
+      eventSelect.innerHTML = EVENTS.map(ev => `<option value="${ev.shortTitle}">${ev.title}</option>`).join("");
+      filterSelect.innerHTML = `<option value="ALL">All Events</option>` +
+        EVENTS.map(ev => `<option value="${ev.shortTitle}">${ev.shortTitle}</option>`).join("");
+    }
+
+    // Update API Mode UI Indicators
+    function updateApiModeUI() {
+      const url = getApiUrl();
+      const input = document.getElementById("apiUrlInput");
+      const pill = document.getElementById("apiStatusPill");
+      const kpiTitle = document.getElementById("kpiModeTitle");
+      const kpiDesc = document.getElementById("kpiModeDesc");
+      const kpiIconWrap = document.getElementById("kpiModeIconWrap");
+
+      input.value = url;
+
+      if (url) {
+        pill.textContent = "AWS Connected";
+        pill.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30";
+        kpiTitle.textContent = "AWS API Connected";
+        kpiTitle.className = "font-display text-lg font-extrabold text-emerald-300 mt-1.5 leading-snug";
+        kpiDesc.textContent = url.replace(/^https?:\/\//, "").slice(0, 32) + "...";
+        kpiIconWrap.className = "w-11 h-11 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-aurora-mint";
+        kpiIconWrap.innerHTML = `<i data-lucide="cloud-check" class="w-5 h-5"></i>`;
+      } else {
+        pill.textContent = "Local Demo Mode";
+        pill.className = "text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/30";
+        kpiTitle.textContent = "Local Demo Mode";
+        kpiTitle.className = "font-display text-lg font-extrabold text-amber-300 mt-1.5 leading-snug";
+        kpiDesc.textContent = "Using browser localStorage fallback";
+        kpiIconWrap.className = "w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-amber-300";
+        kpiIconWrap.innerHTML = `<i data-lucide="database" class="w-5 h-5"></i>`;
+      }
+      lucide.createIcons();
+    }
+
+    // Count RSVPs per event
+    function getCountsByEvent(rsvps) {
+      const counts = {};
+      EVENTS.forEach(ev => counts[ev.shortTitle] = 0);
+      rsvps.forEach(r => {
+        if (counts[r.event] !== undefined) {
+          counts[r.event]++;
+        } else {
+          counts[r.event] = 1;
+        }
+      });
+      return counts;
+    }
+
+    // Render KPI Cards
+    function renderKPIs(rsvps) {
+      const counts = getCountsByEvent(rsvps);
+      document.getElementById("kpiTotalRsvps").textContent = rsvps.length;
+      document.getElementById("kpiEventsCount").textContent = EVENTS.length;
+
+      // Average capacity %
+      let totalPct = 0;
+      EVENTS.forEach(ev => {
+        const filled = Math.min(ev.capacity, counts[ev.shortTitle] || 0);
+        totalPct += (filled / ev.capacity) * 100;
+      });
+      const avgPct = Math.round(totalPct / EVENTS.length);
+      document.getElementById("kpiAvgCapacity").textContent = `${avgPct}%`;
+      document.getElementById("kpiCapacityBar").style.width = `${avgPct}%`;
+    }
+
+    // Render Interactive Events Grid
+    function renderEventsGrid(rsvps) {
+      const grid = document.getElementById("eventsGrid");
+      const counts = getCountsByEvent(rsvps);
+
+      grid.innerHTML = EVENTS.map(ev => {
+        const registered = counts[ev.shortTitle] || 0;
+        const pct = Math.min(100, Math.round((registered / ev.capacity) * 100));
+        const seatsLeft = Math.max(0, ev.capacity - registered);
+
+        return `
+          <article class="glass-card glass-card-hover rounded-2xl p-5 sm:p-6 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <span class="inline-flex items-center text-[11px] font-bold px-2.5 py-1 rounded-full border ${ev.badgeClass}">
+                  ${ev.badge}
+                </span>
+                <span class="text-xs font-semibold text-violet-200/80">
+                  ${seatsLeft} seats left
+                </span>
+              </div>
+              <h3 class="font-display text-lg font-bold text-white leading-snug">${ev.title}</h3>
+              <p class="text-xs sm:text-sm text-violet-200/75 mt-2 leading-relaxed">${ev.description}</p>
+
+              <div class="mt-4 space-y-1.5 text-xs text-violet-300/90">
+                <p class="flex items-center gap-2"><i data-lucide="calendar" class="w-3.5 h-3.5 text-aurora-cyan"></i> ${ev.date}</p>
+                <p class="flex items-center gap-2"><i data-lucide="mic-2" class="w-3.5 h-3.5 text-aurora-violet"></i> ${ev.speaker}</p>
+                <p class="flex items-center gap-2"><i data-lucide="map-pin" class="w-3.5 h-3.5 text-aurora-mint"></i> ${ev.venue}</p>
+              </div>
+            </div>
+
+            <div class="mt-5 pt-4 border-t border-violet-500/15 space-y-3">
+              <div>
+                <div class="flex justify-between text-[11px] font-semibold mb-1.5">
+                  <span class="text-violet-300/80">Seat Capacity</span>
+                  <span class="text-white">${registered} / ${ev.capacity} (${pct}%)</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-midnight-950 overflow-hidden border border-white/5">
+                  <div class="h-full rounded-full bg-gradient-to-r from-violet-500 via-cyan-400 to-emerald-400 transition-all duration-500" style="width: ${pct}%"></div>
+                </div>
+              </div>
+
+              <button type="button" onclick="selectEventForRsvp('${ev.shortTitle}')"
+                class="w-full py-2.5 px-4 rounded-xl bg-white/5 hover:bg-gradient-to-r hover:from-violet-600/80 hover:to-cyan-500/80 border border-violet-400/30 hover:border-transparent text-xs font-bold text-white transition-all flex items-center justify-center gap-2 cursor-pointer">
+                <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+                <span>Select for RSVP</span>
+              </button>
+            </div>
+          </article>
+        `;
+      }).join("");
+      lucide.createIcons();
+    }
+
+    // Quick Select Event Button Handler
+    window.selectEventForRsvp = function(shortTitle) {
+      // Switch to Overview tab where the RSVP form lives
+      switchTab("overview");
+      const select = document.getElementById("event");
+      select.value = shortTitle;
+      const card = document.getElementById("rsvpFormCard");
+      card.scrollIntoView({ behavior: "smooth", block: "center" });
+      card.classList.add("ring-2", "ring-aurora-cyan");
+      document.getElementById("name").focus();
+      setTimeout(() => card.classList.remove("ring-2", "ring-aurora-cyan"), 1600);
+      showToast(`Selected "${shortTitle}" in the RSVP form.`, "info");
+    };
+
+    // Chart.js Visualization
+    let rsvpChartInstance = null;
+    function renderChart(rsvps) {
+      const ctx = document.getElementById("rsvpChart").getContext("2d");
+      const counts = getCountsByEvent(rsvps);
+      const labels = EVENTS.map(ev => ev.shortTitle.replace(" Workshop", "").replace(" Hands-On", ""));
+      const dataValues = EVENTS.map(ev => counts[ev.shortTitle] || 0);
+
+      if (rsvpChartInstance) {
+        rsvpChartInstance.data.datasets[0].data = dataValues;
+        rsvpChartInstance.update();
+        return;
+      }
+
+      rsvpChartInstance = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [{
+            label: "Registered Attendees",
+            data: dataValues,
+            backgroundColor: [
+              "rgba(34, 211, 238, 0.78)",
+              "rgba(52, 211, 153, 0.78)",
+              "rgba(232, 121, 249, 0.78)",
+              "rgba(167, 139, 250, 0.78)"
+            ],
+            borderColor: [
+              "#22d3ee",
+              "#34d399",
+              "#e879f9",
+              "#a78bfa"
+            ],
+            borderWidth: 1.5,
+            borderRadius: 10,
+            barThickness: 38,
+            maxBarThickness: 48
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: "rgba(19, 11, 41, 0.95)",
+              titleColor: "#f5f3ff",
+              bodyColor: "#22d3ee",
+              borderColor: "rgba(167, 139, 250, 0.35)",
+              borderWidth: 1,
+              padding: 10,
+              cornerRadius: 10
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              ticks: { color: "#c4b5fd", stepSize: 1, font: { family: "Inter", size: 11 } },
+              grid: { color: "rgba(167, 139, 250, 0.1)" }
+            },
+            x: {
+              ticks: { color: "#e9d5ff", font: { family: "Inter", size: 11, weight: "600" } },
+              grid: { display: false }
+            }
+          }
+        }
+      });
+    }
+
+    // Format relative/readable timestamp
+    function formatDate(iso) {
+      try {
+        const d = new Date(iso);
+        return d.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+      } catch {
+        return iso;
+      }
+    }
+
+    // Render Recent RSVPs Table
+    function renderTable(rsvps) {
+      const search = document.getElementById("searchInput").value.trim().toLowerCase();
+      const filter = document.getElementById("filterEvent").value;
+      const tbody = document.getElementById("rsvpTableBody");
+      const emptyState = document.getElementById("emptyTableState");
+
+      const filtered = [...rsvps].reverse().filter(item => {
+        const matchesEvent = filter === "ALL" || item.event === filter;
+        const text = `${item.name} ${item.email} ${item.department || ""} ${item.event}`.toLowerCase();
+        const matchesSearch = !search || text.includes(search);
+        return matchesEvent && matchesSearch;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = "";
+        emptyState.classList.remove("hidden");
+        return;
+      }
+
+      emptyState.classList.add("hidden");
+      tbody.innerHTML = filtered.map(item => `
+        <tr class="hover:bg-white/[0.03] transition-colors">
+          <td class="px-5 py-3.5 font-semibold text-white whitespace-nowrap">${item.name}</td>
+          <td class="px-5 py-3.5 text-violet-200/80 whitespace-nowrap">${item.email}</td>
+          <td class="px-5 py-3.5 whitespace-nowrap">
+            <span class="text-xs px-2.5 py-1 rounded-lg bg-violet-500/15 text-violet-200 border border-violet-400/20">
+              ${item.department || "General"}
+            </span>
+          </td>
+          <td class="px-5 py-3.5 whitespace-nowrap">
+            <span class="text-xs font-medium text-aurora-cyan">${item.event}</span>
+          </td>
+          <td class="px-5 py-3.5 text-right text-xs text-violet-300/70 whitespace-nowrap">${formatDate(item.timestamp)}</td>
+        </tr>
+      `).join("");
+    }
+
+    // Refresh Entire Dashboard
+    function refreshDashboard() {
+      const rsvps = getRsvps();
+      renderKPIs(rsvps);
+      renderEventsGrid(rsvps);
+      renderChart(rsvps);
+      renderTable(rsvps);
+    }
+
+    // Navigation Tabs Logic
+    function switchTab(tabName) {
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.tab === tabName);
+      });
+
+      const kpiSection = document.getElementById("kpiSection");
+      const overviewSection = document.getElementById("overviewSection");
+      const eventsSection = document.getElementById("eventsSection");
+      const rsvpsSection = document.getElementById("rsvpsSection");
+
+      if (tabName === "overview") {
+        kpiSection.classList.remove("hidden");
+        overviewSection.classList.remove("hidden");
+        eventsSection.classList.remove("hidden");
+        rsvpsSection.classList.remove("hidden");
+      } else if (tabName === "events") {
+        kpiSection.classList.remove("hidden");
+        overviewSection.classList.add("hidden");
+        eventsSection.classList.remove("hidden");
+        rsvpsSection.classList.add("hidden");
+      } else if (tabName === "rsvps") {
+        kpiSection.classList.remove("hidden");
+        overviewSection.classList.add("hidden");
+        eventsSection.classList.add("hidden");
+        rsvpsSection.classList.remove("hidden");
+      }
+    }
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    // Collapsible API Settings Panel
+    document.getElementById("toggleApiPanel").addEventListener("click", () => {
+      const body = document.getElementById("apiPanelBody");
+      const chevron = document.getElementById("apiChevron");
+      body.classList.toggle("hidden");
+      chevron.classList.toggle("rotate-180");
+    });
+
+    document.getElementById("saveApiUrlBtn").addEventListener("click", () => {
+      const url = document.getElementById("apiUrlInput").value.trim();
+      localStorage.setItem(STORAGE_KEY_API, url);
+      updateApiModeUI();
+      showToast(url ? "AWS API Gateway URL saved!" : "Switched to Local Demo Mode.", url ? "success" : "info");
+    });
+
+    document.getElementById("clearApiUrlBtn").addEventListener("click", () => {
+      localStorage.setItem(STORAGE_KEY_API, "");
+      updateApiModeUI();
+      showToast("Reverted to Local Demo Mode (localStorage).", "info");
+    });
+
+    // RSVP Form Submit (AWS API Gateway + Local Fallback)
+    document.getElementById("rsvpForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const statusEl = document.getElementById("status");
+      const submitBtn = document.getElementById("submitBtn");
+      const apiUrl = getApiUrl();
+
+      const payload = {
+        name: document.getElementById("name").value.trim(),
+        email: document.getElementById("email").value.trim(),
+        department: document.getElementById("department").value,
+        event: document.getElementById("event").value,
+        timestamp: new Date().toISOString()
+      };
+
+      submitBtn.disabled = true;
+      statusEl.className = "mt-3 text-xs font-medium text-cyan-300";
+      statusEl.textContent = "Submitting your RSVP...";
+
+      if (apiUrl) {
+        try {
+          const res = await fetch(apiUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          if (!res.ok) throw new Error("API error");
+          // Also save locally so dashboard updates immediately
+          const saved = getRsvps();
+          saved.push(payload);
+          saveRsvps(saved);
+          refreshDashboard();
+
+          statusEl.className = "mt-3 text-xs font-medium text-emerald-300";
+          statusEl.textContent = `Confirmed via AWS for ${payload.name}!`;
+          showToast(`RSVP confirmed via AWS for ${payload.name}!`, "success");
+          e.target.reset();
+        } catch {
+          statusEl.className = "mt-3 text-xs font-medium text-amber-300";
+          statusEl.textContent = "Could not reach API Gateway. Check CORS / URL.";
+          showToast("API Gateway unreachable. Check CORS or Invoke URL.", "warning");
+        }
+      } else {
+        const saved = getRsvps();
+        saved.push(payload);
+        saveRsvps(saved);
+        refreshDashboard();
+
+        statusEl.className = "mt-3 text-xs font-medium text-emerald-300";
+        statusEl.textContent = `Spot reserved for ${payload.name}! (Local Demo Mode)`;
+        showToast(`Spot reserved for ${payload.name}!`, "success");
+        e.target.reset();
+      }
+      submitBtn.disabled = false;
+    });
+
+    // Search & Filter Listeners
+    document.getElementById("searchInput").addEventListener("input", () => renderTable(getRsvps()));
+    document.getElementById("filterEvent").addEventListener("change", () => renderTable(getRsvps()));
+
+    // Export CSV
+    document.getElementById("exportCsvBtn").addEventListener("click", () => {
+      const rsvps = getRsvps();
+      if (rsvps.length === 0) {
+        showToast("No RSVPs to export.", "warning");
+        return;
+      }
+      const headers = ["Name", "Email", "Department", "Event", "Timestamp"];
+      const rows = rsvps.map(r => [r.name, r.email, r.department || "", r.event, r.timestamp].map(v => `"${String(v).replace(/"/g, '""')}"`).join(","));
+      const csv = [headers.join(","), ...rows].join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `campus-tech-hub-rsvps-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("CSV exported successfully!", "success");
+    });
+
+    // Clear Demo Data
+    document.getElementById("clearDataBtn").addEventListener("click", () => {
+      saveRsvps([]);
+      refreshDashboard();
+      showToast("All local RSVP records cleared.", "info");
+    });
+
+    // Initialize App on Load
+    window.addEventListener("DOMContentLoaded", () => {
+      initDropdowns();
+      updateApiModeUI();
+      refreshDashboard();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
